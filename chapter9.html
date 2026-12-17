@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 9 – Memory Attacks: Buffer, Integer and Format String Overflows</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap" id="main"></main>
+<script>
+window.PAGE = {
+  id: "c9",
+  title: "Chapter 9 · Memory Attacks and Secure Coding",
+  intro: `<p>Process memory layout and stack frames, buffer overflow and stack smashing, unsafe C functions, compile-time and run-time defenses, integer overflow, and format string attacks, each with vulnerable and fixed code.</p>
+<div class="box"><b>Exam focus</b>This whole chapter: <b>memory attacks and coding</b>. Be able to spot the bug in a code snippet, say what an attacker can do, and write the fix.</div>`,
+  prev: ["chapter8.html", "Previous Chapter"],
+  next: ["chapter10.html", "Next Chapter"],
+  topics: [
+    {
+      title: "Memory, processes and the address space",
+      html: `
+<ul>
+<li><b>Memory (RAM)</b> holds the instructions and data the CPU needs now. RAM is <b>volatile</b>. The <b>OS</b> manages memory so programs don't interfere with each other.</li>
+<li><b>Program</b> = <b>static</b>, passive file on disk (.exe). <b>Process</b> = <b>dynamic</b>, a program <b>in execution</b> with code, data and state (program counter, registers).</li>
+<li>Each process gets its own isolated, virtual <b>Process Address Space (PAS)</b>.</li>
+</ul>
+<table>
+<tr><th>Segment</th><th>Holds</th><th>Notes</th></tr>
+<tr><td><b>Code</b></td><td>Machine instructions</td><td>Usually <b>read-only</b></td></tr>
+<tr><td><b>Data</b></td><td><b>Global and static</b> variables</td><td>Writable</td></tr>
+<tr><td><b>Heap</b></td><td>Dynamic memory (<code>malloc</code>, <code>new</code>)</td><td>Grows <b>upward</b> (higher addresses)</td></tr>
+<tr><td><b>Stack</b></td><td>Local variables, function calls, return addresses, arguments</td><td>Grows <b>downward</b> (lower addresses)</td></tr>
+</table>
+<h3>A stack frame (top = higher address)</h3>
+<pre><code>| parameters            |  ← pushed by the caller
+| return address        |  ← where to go back after the call
+| saved frame pointer   |
+| local variables (buf) |  ← SP; overflowing buf writes UPWARD into the items above</code></pre>`,
+      quiz: [
+        ["A program in execution is called a:", "Process", "Program", "Library", "File"],
+        ["Global and static variables are stored in the:", "Data segment", "Stack", "Heap", "Code segment"],
+        ["Memory from malloc() comes from the:", "Heap", "Stack", "Code segment", "Registers"],
+        ["Which direction does the stack grow?", "Downward, toward lower addresses", "Upward, toward higher addresses", "It doesn't grow", "Sideways"],
+        ["Which segment is typically read-only?", "Code", "Stack", "Heap", "Data"]
+      ]
+    },
+    {
+      title: "Buffer overflow and stack smashing",
+      html: `
+<ul>
+<li>C/C++ have <b>no automatic bounds checking</b> and allow direct memory access, so they're vulnerable, with lots of legacy vulnerable code. Modern strongly typed languages are <b>not</b> vulnerable (at some cost in overhead).</li>
+<li><b>NIST definition:</b> more input is placed into a buffer than its capacity, <b>overwriting other information</b>. Attackers use it to <b>crash</b> a system or insert code to <b>gain control</b>.</li>
+<li>The buffer can be on the <b>stack, heap or global data</b>. Results: corrupted data, unexpected transfer of control, memory access violation, <b>attacker's code executed</b>.</li>
+<li><b>Stack smashing</b>: overflow a local buffer to overwrite the <b>saved frame pointer</b> and the <b>return address</b>, so the function "returns" into the attacker's code. Used by the <b>Morris Worm</b>; popularized by the "<b>Smashing the Stack</b>" paper.</li>
+<li>To exploit, an attacker must <b>find</b> the vulnerability (inspection, tracing, <b>fuzzing</b>) and <b>understand</b> how the buffer is stored in memory.</li>
+</ul>
+<h3>Vulnerable function</h3>
+<pre class="bad"><code>void func(char *str) {
+    char buf[128];
+    strcpy(buf, str);      // ❌ copies until '\\0', ignores the 128-byte size
+}</code></pre>
+<pre class="good"><code>void func(char *str) {
+    char buf[128];
+    strncpy(buf, str, sizeof(buf) - 1);   // ✅ bounded copy
+    buf[sizeof(buf) - 1] = '\\0';          // ✅ always null-terminate
+}</code></pre>
+<h3>What happens in a call</h3>
+<ol><li>Caller pushes the argument (pointer to "abc").</li><li><code>call func</code> pushes the current IP (<b>return address</b>).</li><li>func pushes the frame pointer (bp) and moves sp to make room for locals.</li><li>On exit: restore sp and bp, then <code>ret</code> pops the return address into IP. <b>If the attacker overwrote it, control goes wherever they chose.</b></li></ol>
+<h3>Overflowing into neighbors (slide example idea)</h3>
+<pre class="bad"><code>int valid = 0;
+char user[4];
+char pwd[4] = "123";
+gets(user);   // ❌ typing more than 3 chars spills into the next variables,
+              //    so the attacker can overwrite pwd or valid and bypass the login check</code></pre>`,
+      quiz: [
+        ["Why are C and C++ vulnerable to buffer overflow?", "No automatic bounds checking and direct memory access", "They are interpreted", "They have garbage collection", "They encrypt memory"],
+        ["Stack smashing overwrites the:", "Saved frame pointer and return address", "Code segment", "Heap allocator only", "CPU cache"],
+        ["Which famous worm used stack buffer overflow?", "Morris Worm", "WannaCry", "ILOVEYOU", "Stuxnet"],
+        ["In void func(char *str){ char buf[128]; strcpy(buf,str); } the bug is:", "strcpy doesn't check that str fits in 128 bytes", "buf is too big", "str is a pointer", "There is no bug"],
+        ["Attackers find buffer overflow bugs using:", "Inspection, tracing execution and fuzzing tools", "Only GRANT statements", "STRIDE", "Equivalence classes"]
+      ]
+    },
+    {
+      title: "Unsafe C functions and safe replacements",
+      html: `
+<table>
+<tr><th>Unsafe ❌</th><th>Why</th><th>Safer ✅</th></tr>
+<tr><td><code>gets(str)</code></td><td>Reads a line with <b>no size limit</b></td><td><code>fgets(str, size, stdin)</code></td></tr>
+<tr><td><code>strcpy(dest, src)</code></td><td>Copies until '\\0'</td><td><code>strncpy</code> / <code>strlcpy</code></td></tr>
+<tr><td><code>strcat(dest, src)</code></td><td>Appends with no limit</td><td><code>strncat</code> / <code>strlcat</code></td></tr>
+<tr><td><code>sprintf(str, fmt, ...)</code></td><td>Formatted output can exceed str</td><td><code>snprintf(str, size, fmt, ...)</code></td></tr>
+<tr><td><code>vsprintf</code></td><td>Same as sprintf</td><td><code>vsnprintf</code></td></tr>
+<tr><td><code>scanf("%s", s)</code></td><td>Unbounded string read</td><td><code>scanf("%9s", s)</code> for char s[10]</td></tr>
+</table>
+<p><b>"Another stack overflow" (slides):</b> even with a <b>safe input function</b>, the <b>output</b> can still overflow, e.g. <code>sprintf</code> building a formatted value bigger than its destination.</p>
+<pre class="bad"><code>char msg[16];
+fgets(name, sizeof(name), stdin);          // input is safe...
+sprintf(msg, "Hello %s, welcome!", name);  // ❌ ...but msg can overflow</code></pre>
+<pre class="good"><code>snprintf(msg, sizeof(msg), "Hello %s, welcome!", name);  // ✅ truncates safely</code></pre>`,
+      quiz: [
+        ["Which function should never be used because it has no size limit?", "gets", "fgets", "snprintf", "strncpy"],
+        ["The safe replacement for sprintf is:", "snprintf", "strcpy", "printf", "gets"],
+        ["The safe replacement for strcat is:", "strncat or strlcat", "strcpy", "gets", "sprintf"],
+        ["The safe scanf format for char s[10] is:", "%9s", "%10s", "%s", "%11s"],
+        ["Why can a program with a safe input function still overflow?", "Its output (e.g. sprintf) can exceed the destination buffer", "Safe input functions don't exist", "fgets always overflows", "Because of SQL injection"]
+      ]
+    },
+    {
+      title: "Compile-time and run-time defenses",
+      html: `
+<p>Two approaches: <b>compile-time</b> (harden <b>new</b> programs) and <b>run-time</b> (protect <b>existing</b> programs).</p>
+<h3>Compile-time</h3>
+<ul>
+<li><b>Modern high-level language</b> with strong typing: compiler enforces range checks. Cost: resources and limited hardware access.</li>
+<li><b>Safe coding techniques</b> in C: check buffer space, allow graceful failure, extensive code review (e.g. <b>OpenBSD</b>).</li>
+<li><b>Language extensions / safe libraries</b>: e.g. <b>strlcpy()</b>, <b>Libsafe</b> (safer dynamic library). Performance penalty; may need a special compiler.</li>
+<li><b>Stack protection</b>: <b>StackGuard</b> (also Win/GS, GCC) puts a <b>random canary</b> between locals and the saved frame pointer/return address. If it changes, the program <b>aborts</b>. Alternative: save a safe copy of the return address (<b>Stackshield, RAD</b>). Issues: recompilation, debugger support.</li>
+</ul>
+<h3>Run-time</h3>
+<ul>
+<li><b>Non-executable address space</b> (NX/DEP): stack, heap and global data can't execute code, so injected shellcode can't run. Needs <b>MMU hardware</b> support (long on SPARC/Solaris, newer on x86). Issue: programs that need executable stacks.</li>
+<li><b>Address space randomization (ASLR)</b>: random shift of stack, heap and global data (e.g. by 1 MB) per process, and random library locations. The attacker can't predict addresses.</li>
+<li><b>Guard pages</b>: illegal pages flagged in the MMU between memory regions or stack frames; <b>any access aborts</b> the process. Costs time and space.</li>
+</ul>
+<pre><code>[ local buf ][ CANARY 0x9f3a.. ][ saved FP ][ return addr ]
+   overflow → ───────────────→ canary changed → abort ✅</code></pre>`,
+      quiz: [
+        ["StackGuard detects stack overflows using a:", "Random canary", "Firewall", "Hash of the source code", "SQL trigger"],
+        ["Making the stack and heap non-executable needs support from the:", "MMU hardware", "Database", "Browser", "Keyboard"],
+        ["ASLR protects by:", "Randomizing where the stack, heap and libraries are located", "Encrypting the disk", "Blocking SQL", "Adding canaries"],
+        ["Guard pages cause the process to:", "Abort on any access to them", "Speed up", "Ignore overflows", "Encrypt memory"],
+        ["Which is a run-time defense for existing programs?", "Non-executable address space", "Using a strongly typed language", "Safe coding techniques", "Rewriting in Java"]
+      ]
+    },
+    {
+      title: "Integer overflow",
+      html: `
+<ul>
+<li>An arithmetic result is <b>too large</b> for its storage type, so it <b>wraps around</b>.</li>
+<li>Matters when <b>allocating space with a calculation</b>, <b>computing array indexes</b>, and <b>checking whether an overflow could occur</b>. Direct causes: <b>truncation</b> and <b>integer casting</b>.</li>
+</ul>
+<table><tr><th>Type</th><th>Bits</th><th>Range</th></tr>
+<tr><td>short int</td><td>16</td><td>−32,768 to 32,767</td></tr>
+<tr><td>unsigned short</td><td>16</td><td>0 to 65,535</td></tr>
+<tr><td>int / long int</td><td>32</td><td>−2,147,483,648 to 2,147,483,647</td></tr>
+<tr><td>unsigned int</td><td>32</td><td>0 to 4,294,967,295</td></tr>
+<tr><td>(unsigned) char</td><td>8</td><td>0 to 255</td></tr></table>
+<h3>Test 1 vs Test 2 (16-bit short)</h3>
+<pre><code>short x = 30000, y = 30000;
+printf("%d\\n", x + y);   // Test 1 → 60000  (x+y is promoted to int)
+short z = x + y;
+printf("%d\\n", z);       // Test 2 → -5536  (60000 − 65536: wraps in 16 bits)</code></pre>
+<p>So <b>no</b>, they don't print the same.</p>
+<h3>Example: length stored in a short</h3>
+<pre class="bad"><code>const long MAX_LEN = 20K;           // 20,480
+char buf[MAX_LEN];
+short len = strlen(input);          // ❌ input of 32,768+ chars wraps to negative
+if (len &lt; MAX_LEN) strcpy(buf, input);   // negative &lt; 20480 → passes → overflow!</code></pre>
+<p><b>Yes</b>, an overflow can happen: input of at least <b>32,768</b> characters makes <code>len</code> negative.</p>
+<h3>Example from Phrack: signed length</h3>
+<pre class="bad"><code>int copy_something(char *buf, int len) {
+    char kbuf[800];
+    if (len &gt; sizeof(kbuf)) return -1;   // [1] a negative len slips past
+    return memcpy(kbuf, buf, len);        // [2] memcpy reads len as a huge size_t
+}</code></pre>
+<pre class="good"><code>int copy_something(char *buf, size_t len) {   // ✅ unsigned length
+    char kbuf[800];
+    if (len &gt; sizeof(kbuf)) return -1;
+    memcpy(kbuf, buf, len);
+    return 0;
+}</code></pre>`,
+      quiz: [
+        ["With 16-bit short x = y = 30000, what does printf(\"%d\", x + y) print?", "60000", "-5536", "30000", "0"],
+        ["With short z = x + y (x = y = 30000), what does printf(\"%d\", z) print?", "-5536", "60000", "32767", "0"],
+        ["The range of a 16-bit signed short is:", "-32,768 to 32,767", "0 to 65,535", "0 to 255", "-128 to 127"],
+        ["In the short len = strlen(input) example, how long must the input be to bypass the check?", "At least 32,768 characters", "At least 20 characters", "At least 800 characters", "Exactly 20,480 characters"],
+        ["In copy_something(char *buf, int len), what input bypasses the size check?", "A negative len", "len = 100", "len = 800", "An empty buf"]
+      ]
+    },
+    {
+      title: "Format string attacks",
+      html: `
+<pre class="bad"><code>int func(char *user) {
+    fprintf(stdout, user);          // ❌ user input used as the format string
+}</code></pre>
+<pre class="good"><code>int func(char *user) {
+    fprintf(stdout, "%s", user);    // ✅ input is only data
+}</code></pre>
+<table>
+<tr><th>Malicious input</th><th>Effect</th></tr>
+<tr><td><code>%x%x%x%x...</code></td><td><b>Prints bytes from the top of the stack</b> (data leak)</td></tr>
+<tr><td><code>%s%s%s...</code></td><td>Treats stack values as addresses and prints memory there. Most likely <b>crashes (DoS)</b>, otherwise leaks memory</td></tr>
+<tr><td><code>%n</code></td><td><b>Writes</b> the number of characters printed so far <b>to an address</b> taken from the stack, enabling a <b>full exploit</b></td></tr>
+</table>
+<h3>Leaking a PIN</h3>
+<pre class="bad"><code>int main(int argc, char** argv) {
+    int pincode = 1234;
+    printf(argv[1]);     // ❌ run with "%x%x%x" to dump the top 12 bytes of the stack,
+}                        //    which can reveal pincode</code></pre>
+<ul>
+<li><code>printf("str has the value %s")</code> with <b>no argument</b> prints whatever string is at the address on top of the stack.</li>
+<li><code>printf("how long is this? %n", &amp;j)</code> stores the character count in <code>j</code> (the slides give 17). With a missing or wrong argument, <code>%n</code> writes that number to an <b>arbitrary address</b>.</li>
+<li><b>Vulnerable functions:</b> printf, fprintf, sprintf, vprintf, vfprintf, vsprintf; logging: <b>syslog, err, warn</b>.</li>
+</ul>`,
+      quiz: [
+        ["What is wrong with fprintf(stdout, user)?", "User input is used as the format string", "It prints to the wrong stream", "It's too slow", "Nothing"],
+        ["The correct form is:", "fprintf(stdout, \"%s\", user)", "fprintf(user, stdout)", "fprintf(stdout, user, \"%s\")", "printf(user)"],
+        ["Which format specifier writes to memory?", "%n", "%x", "%s", "%d"],
+        ["What does the input %x%x%x do to printf(argv[1])?", "Dumps the top 12 bytes of the stack", "Writes to memory", "Deletes the stack", "Nothing"],
+        ["Which is a logging function vulnerable to format string attacks?", "syslog", "strcpy", "malloc", "memcpy"]
+      ]
+    }
+  ],
+  review: [
+    ["RAM is volatile, meaning:", "Data is lost when power is turned off", "It's read-only", "It never changes", "It's stored on disk"],
+    ["A program stored on disk is:", "Static and passive", "Dynamic and active", "A process", "A thread"],
+    ["Function return addresses are stored on the:", "Stack", "Heap", "Data segment", "Code segment"],
+    ["The heap grows:", "Upward toward higher addresses", "Downward toward lower addresses", "Not at all", "Only at startup"],
+    ["NIST says attackers exploit buffer overflows to:", "Crash a system or insert code to gain control", "Speed up programs", "Encrypt data", "Test requirements"],
+    ["Buffer overflows can occur in the:", "Stack, heap and global data", "Stack only", "Heap only", "Registers only"],
+    ["After func() returns, the ret instruction:", "Pops the return address into the instruction pointer", "Deletes the stack", "Calls main again", "Frees the heap"],
+    ["strcpy is dangerous because it:", "Copies until '\\0' without checking the destination size", "Is too slow", "Only copies numbers", "Encrypts the string"],
+    ["Libsafe is a:", "Safer re-implementation of standard functions as a dynamic library", "Firewall", "Stack canary", "SQL tool"],
+    ["Stackshield and RAD protect by:", "Saving a safe copy of the return address", "Encrypting the heap", "Randomizing tables", "Blocking ports"],
+    ["Code review of existing code for safety is associated with:", "OpenBSD", "Windows 95", "MySQL", "Oracle"],
+    ["Which overflow type is listed as another variant?", "Heap overflow", "SQL overflow", "Cookie overflow", "Network overflow"],
+    ["An unsigned 8-bit char ranges from:", "0 to 255", "-128 to 127", "0 to 65,535", "0 to 1"],
+    ["Integer overflow is directly caused by:", "Truncation and integer casting", "Encryption", "Compilation", "Sorting"],
+    ["A 32-bit signed int's maximum is:", "2,147,483,647", "32,767", "65,535", "4,294,967,295"],
+    ["To fix copy_something, change len to:", "size_t (unsigned)", "short", "char", "float"],
+    ["The input %s%s%s%s to printf(user) most likely causes:", "A crash (denial of service)", "A login", "A database deletion", "Faster output"],
+    ["%n in printf:", "Writes the number of characters printed so far to an address", "Prints a newline", "Prints a number", "Reads input"],
+    ["Which defense makes injected shellcode unable to run on the stack?", "Non-executable address space", "Canary", "Code review", "GRANT"],
+    ["A canary value is placed between:", "Local variables and the saved frame pointer/return address", "Two databases", "The heap and the disk", "Two processes"]
+  ]
+};
+</script>
+<script src="app.js"></script>
+</body>
+</html>

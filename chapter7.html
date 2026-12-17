@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 7 – Software Testing: Types, Black-box and White-box</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap" id="main"></main>
+<script>
+window.PAGE = {
+  id: "c7",
+  title: "Chapter 7 · Software Testing Types, Black-box and White-box",
+  intro: `<p>Goals of testing, unit/integration/system/acceptance testing, static vs dynamic analysis, black-box (equivalence partitioning), white-box (statement, loop, path, branch), the FindMean example, the 4 testing steps and unit-testing heuristics.</p>
+<div class="box"><b>Exam focus</b>Testing and its code. Know how to pick test cases for a piece of code (equivalence classes, loops, paths, branches).</div>`,
+  prev: ["chapter6.html", "Previous Chapter"],
+  next: ["chapter8.html", "Next Chapter"],
+  topics: [
+    {
+      title: "What testing is and its goals",
+      html: `
+<ul>
+<li><b>Testing</b> = <b>direct execution of code on test data</b> in a <b>controlled environment</b>.</li>
+<li><b>Goals:</b>
+<ol><li><b>Reveal failures</b>: the <b>most important</b> goal.</li>
+<li><b>Assess quality</b>: hard to quantify but important.</li>
+<li><b>Clarify the specification</b>: always test against a spec. Testing shows inconsistency; either the spec or the program could be wrong.</li>
+<li><b>Learn about the program</b>: how it behaves under different conditions.</li>
+<li><b>Verify the contract</b>: customer, legal, standards.</li></ol></li>
+</ul>`,
+      quiz: [
+        ["Testing is defined as:", "Direct execution of code on test data in a controlled environment", "Reading code without running it", "Writing requirements", "Encrypting the program"],
+        ["The most important goal of testing is to:", "Reveal failures", "Assess quality", "Learn about the program", "Verify contract"],
+        ["Testing should always be done with respect to a:", "Specification", "Hacker", "Firewall", "Database"],
+        ["When a test shows an inconsistency, what could be wrong?", "Either the spec or the program", "Only the program", "Only the tester", "Only the hardware"],
+        ["\"Verify contract\" includes:", "Customer, legal and standards requirements", "Stack frames", "SQL views", "Loop counts"]
+      ]
+    },
+    {
+      title: "Types of testing",
+      html: `
+<table>
+<tr><th>Type</th><th>Tests what</th><th>By whom</th><th>Goal</th></tr>
+<tr><td><b>Unit</b></td><td>Individual subsystem</td><td>Developers</td><td>Subsystem correctly coded and does its intended function</td></tr>
+<tr><td><b>Integration</b></td><td>Groups of subsystems → entire system</td><td>Developers</td><td>Test the <b>interfaces</b> among subsystems</td></tr>
+<tr><td><b>System</b></td><td>Entire system</td><td>Developers</td><td>Meets requirements (functional and global). Also called <b>validation testing</b></td></tr>
+<tr><td><b>Acceptance</b></td><td>System delivered by developers</td><td><b>Client</b></td><td>Meets customer requirements and is <b>ready to use</b>; may run typical transactions on site</td></tr>
+</table>
+<p>Coding and testing <b>go hand in hand</b>: "write a little, test a little".</p>`,
+      quiz: [
+        ["Which testing is carried out by the client?", "Acceptance testing", "Unit testing", "Integration testing", "System testing"],
+        ["The goal of integration testing is to:", "Test the interfaces among subsystems", "Test a single function only", "Get customer sign-off", "Encrypt data"],
+        ["System testing is also called:", "Validation testing", "Unit testing", "Smoke testing", "Fuzzing"],
+        ["Unit testing tests:", "An individual subsystem", "The entire system", "The customer's site", "Groups of databases"],
+        ["\"Write a little, test a little\" means:", "Coding and testing go hand in hand", "Testing only at the end", "Never test", "Only write tests"]
+      ]
+    },
+    {
+      title: "Static vs dynamic analysis in unit testing",
+      html: `
+<table>
+<tr><th>Static analysis (no execution)</th><th>Dynamic analysis (execution)</th></tr>
+<tr><td>
+<ul><li><b>Hand execution</b>: reading the source code</li><li><b>Walk-through</b>: <b>informal</b> presentation to others</li><li><b>Code inspection</b>: <b>formal</b> presentation to others</li><li><b>Automated tools</b>: syntax/semantic errors, departures from coding standards</li></ul>
+</td><td>
+<ul><li><b>Black-box</b>: tests input/output behavior</li><li><b>White-box</b>: tests the internal logic</li><li><b>Data-structure based</b>: data types decide the test cases</li></ul>
+</td></tr></table>
+<div class="box"><b>Remember</b>Walk-through = informal; code inspection = formal.</div>`,
+      quiz: [
+        ["A walk-through is:", "An informal presentation to others", "A formal presentation to others", "A dynamic test", "An acceptance test"],
+        ["Code inspection is:", "A formal presentation to others", "An informal presentation", "Black-box testing", "Runtime monitoring"],
+        ["Which is a dynamic analysis technique?", "White-box testing", "Hand execution", "Walk-through", "Code inspection"],
+        ["Testing the input/output behavior of a module is:", "Black-box testing", "White-box testing", "Hand execution", "Walk-through"],
+        ["In data-structure based testing, test cases are determined by:", "Data types", "The customer", "Loop counts only", "The firewall"]
+      ]
+    },
+    {
+      title: "Black-box testing and equivalence partitioning",
+      html: `
+<ul>
+<li><b>Focus: I/O behavior.</b> If for any input we can predict the output, the module passes.</li>
+<li>Testing all inputs is almost always impossible, so we use <b>equivalence partitioning</b>: divide inputs into classes and pick <b>one test per class</b>. If a module accepts negative numbers, testing <b>one</b> negative number is enough, because all values in a class behave the same.</li>
+</ul>
+<h3>Choosing classes (guidelines, no strict rules)</h3>
+<ul>
+<li><b>Range of values</b> → <b>3 classes</b>: below, within, above the range.</li>
+<li><b>Discrete set</b> → <b>2 classes</b>: valid value, invalid value.</li>
+</ul>
+<p><b>Types of black-box:</b> requirements based, positive/negative, boundary value analysis, decision tables, equivalence partitioning, state-based, compatibility, user documentation, domain testing.</p>`,
+      quiz: [
+        ["Black-box testing focuses on:", "Input/output behavior", "Internal logic and paths", "Memory layout", "Code style"],
+        ["If an object accepts negative numbers, how many negative numbers do you need to test?", "One", "All of them", "Ten", "None"],
+        ["For input valid across a range of values, how many equivalence classes?", "3: below, within, above", "2: valid and invalid", "1", "6"],
+        ["For input from a discrete set, how many equivalence classes?", "2: valid and invalid value", "3", "4", "1"],
+        ["State-based black-box testing is based on:", "Object state diagrams", "Source code paths", "Stack frames", "SQL tables"]
+      ]
+    },
+    {
+      title: "White-box testing and the FindMean example",
+      html: `
+<ul><li><b>Focus: thoroughness (coverage)</b>. Every statement is executed <b>at least once</b>.</li></ul>
+<table>
+<tr><th>Type</th><th>What it ensures</th></tr>
+<tr><td><b>Statement</b> (algebraic)</td><td>Test single statements</td></tr>
+<tr><td><b>Loop</b></td><td>Loop <b>skipped</b> completely, executed <b>exactly once</b>, executed <b>more than once</b></td></tr>
+<tr><td><b>Path</b></td><td>All paths are executed</td></tr>
+<tr><td><b>Branch</b> (conditional)</td><td>Each outcome of each condition tested at least once</td></tr>
+</table>
+<pre><code>if (i == TRUE) printf("YES\\n");
+else           printf("NO\\n");
+// Branch test cases: 1) i = TRUE   2) i = FALSE</code></pre>
+<p>Loop types (Pressman): <b>simple</b>, <b>nested</b>, <b>concatenated</b>, <b>unstructured</b>.</p>
+<h3>FindMean example</h3>
+<pre><code>SumOfScores = 0.0; NumberOfScores = 0; Mean = 0;
+Read(ScoreFile, Score);
+while (!EOF(ScoreFile)) {
+    if (Score &gt; 0.0) {
+        SumOfScores = SumOfScores + Score;
+        NumberOfScores++;
+    }
+    Read(ScoreFile, Score);
+}
+if (NumberOfScores &gt; 0) {
+    Mean = SumOfScores / NumberOfScores;
+    printf("The mean score is %f\\n", Mean);
+} else
+    printf("No scores found in file\\n");</code></pre>
+<p><b>Test cases needed:</b> an <b>empty file</b> (loop skipped, "No scores found"); a file with at least one value (loop runs); a <b>positive score</b> (if true); a <b>negative score</b> (if false); <b>total score &gt; 0</b> (mean printed); <b>total ≤ 0</b>, i.e. only negative scores ("No scores found").</p>`,
+      quiz: [
+        ["White-box testing focuses on:", "Thoroughness (coverage)", "Only input/output", "Customer satisfaction", "Encryption"],
+        ["Branch testing ensures that:", "Each possible outcome of a condition is tested at least once", "Only true outcomes are tested", "The loop runs once", "The customer signs off"],
+        ["Loop testing requires the loop to be:", "Skipped, executed once, and executed more than once", "Executed exactly 100 times", "Never executed", "Executed only once"],
+        ["In FindMean, which test case covers the \"No scores found\" branch?", "An empty file or a file with only negative scores", "A file with one positive score", "A file with 100 positive scores", "Any file"],
+        ["In FindMean, a negative score tests which outcome?", "The false branch of if (Score > 0.0)", "The true branch of if (Score > 0.0)", "The divide statement", "The final printf of the mean"]
+      ]
+    },
+    {
+      title: "Black vs white box, the 4 testing steps and heuristics",
+      html: `
+<table>
+<tr><th>White-box</th><th>Black-box</th></tr>
+<tr><td>Potentially infinite paths; tests <b>what is done</b> not what <b>should</b> be done; <b>cannot detect missing use cases</b></td><td>Combinatorial explosion of test cases; unclear if tests uncover an error; <b>doesn't discover extraneous use cases</b> ("features")</td></tr>
+</table>
+<p><b>Both are needed.</b> They're the extreme ends of a continuum; the choice depends on the number of logical paths, nature of input data, amount of computation, and complexity of algorithms and data structures.</p>
+<h3>The 4 testing steps</h3>
+<ol>
+<li><b>Select what to measure</b> (requirements completeness, design cohesion, code tests).</li>
+<li><b>Decide how</b> (inspection, proofs / Design by Contract, black/white box, integration strategy: <b>big bang, bottom up, top down, sandwich</b>).</li>
+<li><b>Develop test cases</b>: test data or situations used to exercise the unit.</li>
+<li><b>Create the test oracle</b>: the <b>predicted results</b>, written <b>before</b> testing.</li>
+</ol>
+<h3>Unit-testing heuristics</h3>
+<ol>
+<li>Create unit tests as soon as object design is complete (black-box: use cases; white-box: dynamic model; data-structure: object model).</li>
+<li>Find the <b>minimal</b> number of test cases covering as many paths as possible.</li>
+<li>Cross-check to remove duplicates.</li>
+<li><b>Desk check</b> the source code (reduces testing time).</li>
+<li>Create a <b>test harness</b>: <b>drivers and stubs</b> for integration testing.</li>
+<li>Describe the test oracle (often the first successful run).</li>
+<li>Execute tests, including <b>regression testing</b>: re-run tests after every change.</li>
+<li>Compare results with the oracle; <b>automate</b> as much as possible.</li>
+</ol>`,
+      quiz: [
+        ["Which testing cannot detect missing use cases?", "White-box testing", "Black-box testing", "Acceptance testing", "Requirements-based testing"],
+        ["A test oracle contains:", "The predicted results for a set of test cases", "The source code", "The attacker's payload", "The database password"],
+        ["When must the test oracle be written?", "Before the actual testing", "After testing", "During deployment", "Never"],
+        ["Re-executing test cases every time a change is made is:", "Regression testing", "Acceptance testing", "Desk checking", "Fuzzing"],
+        ["Test drivers and stubs are part of a:", "Test harness", "Test oracle", "Stack frame", "WAF"]
+      ]
+    }
+  ],
+  review: [
+    ["\"To clarify the specification\" is a goal of:", "Testing", "Encryption", "Compilation", "Deployment"],
+    ["Which testing evaluates the system delivered by developers on site?", "Acceptance testing", "Unit testing", "Integration testing", "Walk-through"],
+    ["Who carries out unit, integration and system testing?", "Developers", "Clients", "Attackers", "Auditors only"],
+    ["Hand execution means:", "Reading the source code", "Running the program", "Using a debugger only", "Testing with users"],
+    ["Automated static tools check for:", "Syntax/semantic errors and departures from coding standards", "Response time", "Memory usage at runtime", "Network latency"],
+    ["Equivalence partitioning aims to:", "Reduce the number of test cases", "Increase the number of test cases", "Remove the need for testing", "Encrypt inputs"],
+    ["Input valid between 1 and 100. Which is a correct set of equivalence class tests?", "0, 50, 101", "50, 51, 52", "1 only", "100 only"],
+    ["Input must be one of {Red, Green, Blue}. Equivalence classes are:", "A valid value and an invalid value", "Below, within, above", "Only Red", "Three valid values only"],
+    ["\"Positive/negative\" black-box testing checks:", "Both good and bad results", "Only valid inputs", "Only loops", "Only paths"],
+    ["Statement testing is also called:", "Algebraic testing", "Conditional testing", "Path testing", "Loop testing"],
+    ["Branch testing is also called:", "Conditional testing", "Algebraic testing", "Regression testing", "Smoke testing"],
+    ["Which loop type is NOT in Pressman's list?", "Recursive loops", "Simple loops", "Nested loops", "Concatenated loops"],
+    ["For if (i == TRUE) ... else ..., the branch test cases are:", "i = TRUE and i = FALSE", "i = TRUE only", "i = 0 only", "No test needed"],
+    ["Black-box testing does NOT discover:", "Extraneous use cases (features)", "Wrong outputs", "Invalid input handling", "Boundary errors"],
+    ["White-box testing often tests:", "What is done instead of what should be done", "Only the user interface", "Only requirements", "Nothing"],
+    ["Which is an integration testing strategy?", "Sandwich", "Tautology", "Canary", "STRIDE"],
+    ["A test case is:", "A set of test data or situations used to exercise the unit", "A bug report", "A design document", "A firewall rule"],
+    ["Desk checking the source code:", "Reduces testing time", "Replaces all testing", "Is done by the client", "Increases cost"],
+    ["The goal when developing test cases is to:", "Find the minimal number of cases covering as many paths as possible", "Write as many cases as possible", "Test only one path", "Skip loops"],
+    ["Which statement is correct?", "Both black-box and white-box testing are needed", "Only black-box is needed", "Only white-box is needed", "Neither is needed"]
+  ]
+};
+</script>
+<script src="app.js"></script>
+</body>
+</html>

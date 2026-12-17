@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 6 – Test Planning, SDLC Strategies and Defensive Programming</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap" id="main"></main>
+<script>
+window.PAGE = {
+  id: "c6",
+  title: "Chapter 6 · Test Planning, Secure SDLC and Defensive Programming",
+  intro: `<p>Test plans, proactive vs reactive security, static vs dynamic analysis, WAF and incident response, STRIDE threat modeling, attack surface mapping, defensive programming and code inspection.</p>
+<div class="box"><b>Exam focus</b>The vulnerable and fixed code in this chapter (<code>scanf("%s")</code> → <code>%7s</code> / <code>fgets</code>, out-of-bounds arrays in C vs Java).</div>`,
+  prev: ["index.html", "Home"],
+  next: ["chapter7.html", "Next Chapter"],
+  topics: [
+    {
+      title: "The test plan",
+      html: `
+<ul>
+<li>A <b>test plan</b> is the <b>blueprint</b> for testing, monitored and controlled by the <b>test manager</b>.</li>
+<li><b>Benefits:</b> the software meets all requirements, the product is good quality, testers don't miss issues, and customers can trust and understand the testing.</li>
+<li>Making the test plan is the <b>most important task</b> of the Test Management Process.</li>
+</ul>
+<h3>8 steps to create a test plan</h3>
+<ol><li>Analyze the product</li><li>Develop the test strategy</li><li>Define the test objectives</li><li>Define test criteria</li><li>Resource planning</li><li>Plan the test environment</li><li>Schedule &amp; estimation</li><li>Determine test deliverables</li></ol>
+<h3>Scope of testing</h3>
+<ul>
+<li><b>Type of testing</b>: which tests are used (each finds specific bug types).</li>
+<li><b>Risks and issues</b>: tight deadlines, poor management, bad budget estimates, and their effect.</li>
+<li><b>Test logistics</b>: who tests (names/skills), what they run, tools and schedule.</li>
+</ul>`,
+      quiz: [
+        ["Who monitors and controls the test plan?", "The test manager", "The customer", "The attacker", "The compiler"],
+        ["What is the first step in creating a test plan?", "Analyze the product", "Determine test deliverables", "Schedule & estimation", "Plan the test environment"],
+        ["What is the last step in creating a test plan?", "Determine test deliverables", "Analyze the product", "Define test criteria", "Resource planning"],
+        ["\"Tight deadlines and poor budget estimates\" belong to which part of the scope?", "Risks and issues", "Type of testing", "Test logistics", "Test oracle"],
+        ["Test logistics describes:", "The testers, the tests they run, the tools and the schedule", "The attack vectors", "The database schema", "The STRIDE categories"]
+      ]
+    },
+    {
+      title: "Proactive approach and static code analysis",
+      html: `
+<ul>
+<li><b>Proactive</b>: <b>prevent</b> flaws at the very <b>beginning</b> of the project. <b>Reactive</b>: ensure security <b>before release</b> and maintain it during the product's life.</li>
+<li>Proactive examples: bank vaults with electronic systems, cameras that deter theft, <b>IDRS</b> (Intrusion Detection and Response Systems).</li>
+<li><b>Advantages:</b> bugs found in development are <b>cheaper, easier and faster</b> to fix. Best of all: think about security before development starts and <b>train staff</b>.</li>
+<li>The most important proactive stages are <b>requirements and design</b>: security and privacy requirements, quality measures and attack vectors are defined, and the detailed "<b>technical task</b>" is written.</li>
+<li>During implementation: use only approved tools and safe functions, and run <b>regular static code analysis</b> (e.g. <b>IBM AppScan</b>, <b>CheckMarx</b>), possibly in continuous integration.</li>
+</ul>
+<h3>Static analysis example from the slides</h3>
+<pre class="bad"><code>char name[8];
+printf("Enter your name: ");
+scanf("%s", name);      // ❌ no length limit → buffer overflow
+printf("Hello %s\\n", name);</code></pre>
+<pre class="good"><code>scanf("%7s", name);     // ✅ reads at most 7 chars + '\\0' = 8 bytes</code></pre>
+<div class="box"><b>Why 7?</b>The buffer holds 8 bytes; one is needed for the null terminator <code>'\\0'</code>.</div>`,
+      quiz: [
+        ["The proactive approach aims to:", "Prevent flaws at the very beginning of the project", "Fix bugs only after release", "Replace testing with a WAF", "Only recover after disasters"],
+        ["Which stages are the most important in the proactive approach?", "Requirements and design", "Testing and deployment", "Maintenance and retirement", "Marketing and sales"],
+        ["Which are static code analysis tools named in the slides?", "IBM AppScan and CheckMarx", "Wireshark and Nmap", "StackGuard and Libsafe", "GRANT and REVOKE"],
+        ["What is the problem with scanf(\"%s\", name) when name is char[8]?", "No length limit, so input can overflow the buffer", "It reads integers only", "It never stops reading", "It encrypts the input"],
+        ["For char name[8], the safe scanf format is:", "%7s", "%8s", "%9s", "%s"]
+      ]
+    },
+    {
+      title: "Reactive approach: pen testing, dynamic analysis, WAF, incident response",
+      html: `
+<ul>
+<li>Used when the product is <b>already built</b> and security must be added afterwards. Examples: disaster recovery plans, private investigators and loss recovery, reinstalling compromised systems, switching to alternate sites.</li>
+<li><b>Penetration testing</b>: imitates a <b>real hacker</b> to find flaws in authentication, authorization, input validation and more.</li>
+<li><b>Dynamic code analysis</b>: runs <b>while the application is in operation</b>, monitoring behavior, response time, memory and performance. Can be used in CI; tools speed engineers up but <b>can't replace humans</b>.</li>
+<li><b>WAF (Web Application Firewall)</b>: works over <b>HTTP</b>, like a light <b>IDS</b> for HTTP, with rules against <b>SQL injection</b> and <b>XSS</b>. Often bundled with DDoS protection.</li>
+<li><b>Incident response plan</b>: made <b>before release</b>; lists who to contact and the steps to eliminate a breach. A <b>final security review</b> is done before release.</li>
+</ul>
+<table><tr><th></th><th>Static analysis</th><th>Dynamic analysis</th></tr>
+<tr><td>Runs the code?</td><td>No</td><td>Yes (application in operation)</td></tr>
+<tr><td>Approach</td><td>Proactive (during implementation)</td><td>Reactive (with pen testing)</td></tr></table>`,
+      quiz: [
+        ["Penetration testing:", "Imitates a real hacker to uncover security flaws", "Reads code without running it", "Encrypts the database", "Writes the test plan"],
+        ["Dynamic code analysis is executed:", "While the application is in operation", "Before any code is written", "Only on paper", "Only by the customer"],
+        ["A WAF works over which protocol?", "HTTP", "SMTP", "FTP", "DHCP"],
+        ["A WAF contains rules against attacks such as:", "SQL injection and XSS", "Integer overflow only", "Stack smashing only", "Power failures"],
+        ["When must the incident response plan be created?", "Before the release of the product", "After the first breach", "During requirements only", "Never"]
+      ]
+    },
+    {
+      title: "Threat modeling (STRIDE) and attack surface mapping",
+      html: `
+<p><b>Threat modeling</b> uses theoretical use cases to find potential threats. It needs knowledge of <b>assets</b> and <b>vulnerabilities</b>.</p>
+<table><tr><th>Letter</th><th>Threat</th><th>Violates</th></tr>
+<tr><td><b>S</b></td><td>Spoofing of identity</td><td>Authentication</td></tr>
+<tr><td><b>T</b></td><td>Tampering with data</td><td>Integrity</td></tr>
+<tr><td><b>R</b></td><td>Repudiation</td><td>Non-repudiation</td></tr>
+<tr><td><b>I</b></td><td>Information disclosure</td><td>Confidentiality</td></tr>
+<tr><td><b>D</b></td><td>Denial of service</td><td>Availability</td></tr>
+<tr><td><b>E</b></td><td>Elevation of privilege</td><td>Authorization</td></tr></table>
+<h3>Attack surface mapping</h3>
+<ul>
+<li><b>Attack surfaces</b> = points an unauthorized user can use to compromise a system. Each has its own <b>risk, likelihood and impact</b>.</li>
+<li>Input sources: <b>hardware, software/firmware, communication</b>. In IoT, you map all entry points and draw an <b>architecture diagram</b> (e.g. Samsung SmartThings).</li>
+<li>Tests are done by priority:</li>
+</ul>
+<div class="formula">Priority = ease of exploitation × impact of exploitation</div>`,
+      quiz: [
+        ["In STRIDE, \"E\" stands for:", "Elevation of privilege", "Encryption", "Eavesdropping", "Error handling"],
+        ["In STRIDE, \"R\" stands for:", "Repudiation", "Replay", "Rootkit", "Recovery"],
+        ["Which STRIDE threat violates confidentiality?", "Information disclosure", "Denial of service", "Tampering", "Spoofing"],
+        ["Attack surface test priority is calculated as:", "Ease of exploitation × impact of exploitation", "Cost + time", "Number of testers ÷ budget", "Lines of code × bugs"],
+        ["Attack surface mapping for an IoT device involves creating:", "An architecture diagram", "A SQL view", "A stack canary", "A GRANT statement"]
+      ]
+    },
+    {
+      title: "Defensive programming and prevention",
+      html: `
+<ul>
+<li>Countermeasures can be applied <b>before programming, during development, when testing, and when code is running</b>. Categories: <b>prevention</b> during development, <b>defensive programming</b>, <b>testing and program analysis</b>, <b>detection and mitigation at runtime</b>.</li>
+<li><b>Use safer languages</b> (Java, C#). But their implementations and libraries are often in C/C++, and they can call unsafe code through an <b>FFI</b> (Foreign Function Interface), e.g. the <b>Java Native Interface</b>.</li>
+</ul>
+<h3>Out-of-bounds access: C vs Java</h3>
+<pre class="bad"><code>// C: no bounds checking → reads random memory (undefined behavior)
+int marks[3] = {80, 90, 70};
+printf("%d", marks[5]);</code></pre>
+<pre class="good"><code>// Java: checked → throws ArrayIndexOutOfBoundsException
+int[] marks = {80, 90, 70};
+System.out.println(marks[5]);</code></pre>
+<h3>Safe input with fgets</h3>
+<pre class="bad"><code>char name[10];
+scanf("%s", name);              // ❌ unbounded</code></pre>
+<pre class="good"><code>char name[10];
+if (fgets(name, sizeof(name), stdin) == NULL) {
+    /* Handle input error */      // ✅ never writes more than 10 bytes
+}</code></pre>
+<p><b>Manual code reviews</b> by yourself, colleagues or an independent security team (e.g. <b>Google</b> reviews code before public release).</p>`,
+      quiz: [
+        ["What happens in C with int marks[3]; printf(\"%d\", marks[5]);?", "It reads memory outside the array (no bounds check)", "It throws ArrayIndexOutOfBoundsException", "It prints 0 always", "It fails to compile"],
+        ["What happens in Java with marks[5] on a 3-element array?", "It throws ArrayIndexOutOfBoundsException", "It reads random memory", "It prints 70", "It silently returns null"],
+        ["Even safe languages like Java can be unsafe because they:", "Can call unsafe code through an FFI such as JNI", "Have no compiler", "Don't support arrays", "Can't read input"],
+        ["The safe replacement for scanf(\"%s\", name) on char name[10] is:", "fgets(name, sizeof(name), stdin)", "gets(name)", "strcpy(name, stdin)", "sprintf(name, stdin)"],
+        ["Which company is cited for intensive internal security code review?", "Google", "NASA", "Samsung", "IBM"]
+      ]
+    },
+    {
+      title: "Code inspection (Fagan) and the checklist",
+      html: `
+<ul>
+<li><b>Fagan inspection</b>: a <b>formal</b> process management tool that improves quality, collects defect data, produces written output, and trains junior staff.</li>
+<li>Team of about <b>4</b>: <b>moderator</b> (organizes, chairs), <b>code author</b> (silent observer), <b>two inspectors/readers</b> (paraphrase the code). They go statement by statement with a <b>checklist</b>. Result: a <b>list of problems</b>.</li>
+<li><b>NASA Mars probe (1999)</b> was lost partly because two teams used different units (<b>metric vs imperial</b>) and there was no end-to-end verification of the navigation software.</li>
+</ul>
+<h3>Checklist of well-known faults</h3>
+<table>
+<tr><td><b>Wrong use of data</b></td><td>Uninitialized variable, dangling pointer, array index out of bounds</td></tr>
+<tr><td><b>Declarations</b></td><td>Undeclared variable, declared twice</td></tr>
+<tr><td><b>Computation</b></td><td>Division by zero, mixed types, wrong operator priority</td></tr>
+<tr><td><b>Relational expressions</b></td><td>Wrong Boolean operator, wrong priority</td></tr>
+<tr><td><b>Control flow</b></td><td>Infinite loops, loops running n−1 or n+1 times instead of n</td></tr>
+</table>`,
+      quiz: [
+        ["In a Fagan inspection, the code author is a:", "Silent observer", "Moderator", "Chairperson", "Reader who paraphrases the code"],
+        ["About how many members are in a Fagan inspection team?", "4", "2", "10", "1"],
+        ["Who paraphrases the code statement by statement?", "The inspectors/readers", "The code author", "The customer", "The compiler"],
+        ["Why was the NASA Mars probe lost in 1999?", "Teams used different measurement systems, with no end-to-end verification", "A SQL injection attack", "A stack canary failure", "A WAF misconfiguration"],
+        ["A loop that runs n+1 times instead of n is which checklist category?", "Faults in control flow", "Faults in declarations", "Wrong use of data", "Faults in computation"]
+      ]
+    }
+  ],
+  review: [
+    ["A test plan helps customers to:", "Trust and understand the details of testing", "Avoid paying", "Skip acceptance testing", "Write code"],
+    ["\"Define test criteria\" comes in which position in the 8 steps?", "4th", "1st", "8th", "6th"],
+    ["Cameras that deter theft and identify thieves are an example of the:", "Proactive approach", "Reactive approach", "Integer overflow", "Fagan inspection"],
+    ["IDRS stands for:", "Intrusion Detection and Response Systems", "Integrated Data Retrieval Service", "Internal Debug Run Script", "Input Data Range Scan"],
+    ["Why is it better to find bugs during development?", "It is cheaper, easier and faster to fix them", "Users like bugs", "Testing is not needed later", "It increases attack surface"],
+    ["The detailed \"technical task\" is formed during:", "Requirements and design", "Penetration testing", "Disaster recovery", "Incident response"],
+    ["Disaster recovery plans and reinstalling compromised systems are:", "Reactive approaches", "Proactive approaches", "Static analysis tools", "STRIDE categories"],
+    ["Which statement about dynamic analysis is true?", "Automated tools can't replace humans but speed up their work", "It never runs the code", "It replaces all human testers", "It only reads documentation"],
+    ["A WAF is comparable to a light version of an:", "IDS specific to HTTP", "Antivirus for USB", "Database encryption tool", "Compiler"],
+    ["The final security review is done:", "Before the release", "After the first customer complaint", "Only during design", "Never"],
+    ["In STRIDE, \"T\" stands for:", "Tampering with data", "Testing", "Tautology", "Threat"],
+    ["Denial of service violates:", "Availability", "Confidentiality", "Integrity", "Authentication"],
+    ["Attack surface input sources include:", "Hardware, software/firmware and communication", "Only the keyboard", "Only the database", "Only the browser"],
+    ["Defensive countermeasures can be taken:", "Before programming, during development, when testing and at runtime", "Only after release", "Only during testing", "Only by the customer"],
+    ["Java Native Interface is an example of a:", "Foreign Function Interface", "Web application firewall", "Stack canary", "Fagan role"],
+    ["Which function is safe for reading a line into a fixed buffer?", "fgets", "gets", "scanf(\"%s\")", "strcpy"],
+    ["fgets returns NULL when:", "There is an input error or end of file", "The input is valid", "The buffer is empty", "Always"],
+    ["Fagan inspections are always:", "Formal", "Informal", "Automated", "Done by the customer"],
+    ["Division by zero falls in which checklist category?", "Faults in computation", "Faults in control flow", "Faults in declarations", "Relational expressions"],
+    ["A dangling pointer falls in which checklist category?", "Wrong use of data", "Faults in computation", "Control flow", "Declarations"]
+  ]
+};
+</script>
+<script src="app.js"></script>
+</body>
+</html>

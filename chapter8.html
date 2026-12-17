@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 8 – Security Testing Techniques with Code</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap" id="main"></main>
+<script>
+window.PAGE = {
+  id: "c8",
+  title: "Chapter 8 · Security Testing Techniques and Code Examples",
+  intro: `<p>Functional, security and performance testing, static vs dynamic testing (SAST/DAST), requirements-based, positive/negative, equivalence classes and boundary value analysis, worked through the two C examples (age validation and discount).</p>
+<div class="box"><b>Exam focus</b>The <b>age</b> and <b>discount</b> programs: you may be asked to write the equivalence classes and the BVA table for similar code.</div>`,
+  prev: ["chapter7.html", "Previous Chapter"],
+  next: ["chapter9.html", "Next Chapter"],
+  topics: [
+    {
+      title: "Software testing and static vs dynamic",
+      html: `
+<ul>
+<li>Software testing = evaluating software to ensure it meets <b>functional and security</b> requirements.</li>
+<li><b>90%</b> of vulnerabilities come from <b>coding errors</b>. Security testing finds flaws <b>before attackers do</b>; early detection reduces cost, risk and patch effort.</li>
+<li><b>Types:</b> <b>functional</b> (features), <b>security</b> (threats and vulnerabilities), <b>performance</b> (stability under load).</li>
+</ul>
+<table>
+<tr><th>Aspect</th><th>Static testing</th><th>Dynamic testing</th></tr>
+<tr><td>Execution</td><td><b>No</b></td><td><b>Yes</b></td></tr>
+<tr><td>Phase</td><td>Early (code review)</td><td>Later (runtime)</td></tr>
+<tr><td>Detects</td><td>Code flaws</td><td>Runtime issues</td></tr>
+<tr><td>Examples</td><td>Code review, <b>SAST</b> (Static Application Security Testing)</td><td><b>DAST</b> (Dynamic Application Security Testing), pen testing</td></tr>
+</table>`,
+      quiz: [
+        ["What percentage of vulnerabilities come from coding errors?", "90%", "10%", "50%", "25%"],
+        ["Testing stability under load is:", "Performance testing", "Functional testing", "Security testing", "Unit testing"],
+        ["SAST stands for:", "Static Application Security Testing", "System Acceptance Software Test", "Secure Access Testing", "Stack Analysis Security Tool"],
+        ["Which is a dynamic testing example?", "DAST and penetration testing", "Code review", "SAST", "Walk-through"],
+        ["Static testing detects:", "Code flaws without executing the program", "Runtime issues only", "Network attacks", "User satisfaction"]
+      ]
+    },
+    {
+      title: "Requirements-based, positive and negative testing",
+      html: `
+<ul>
+<li><b>Requirements-based testing</b>: test cases come <b>directly from the requirements</b>, so every functional and non-functional requirement is tested.
+<ul><li><b>Traceability</b>: every requirement is mapped to test cases.</li><li><b>Test coverage</b>: all requirements tested thoroughly.</li><li>Ensures alignment with design and finds inconsistencies early.</li></ul></li>
+<li><b>Positive testing</b>: normal, valid conditions, the "<b>happy path</b>". Valid input → expected output.</li>
+<li><b>Negative testing</b>: <b>invalid data</b>, unexpected user actions, stressful conditions. Goal: the system handles errors <b>gracefully</b>, doesn't crash or expose vulnerabilities.</li>
+</ul>
+<div class="box"><b>Security link</b>Negative testing is where security bugs show up: entering 1000 characters into a name field, letters into an age field, or <code>' OR 1=1 --</code> into a login form.</div>`,
+      quiz: [
+        ["Mapping every requirement to a set of test cases is called:", "Traceability", "Equivalence partitioning", "Regression", "Canonicalization"],
+        ["Positive testing follows the:", "Happy path with valid inputs", "Invalid input path", "Attacker's path", "Boundary only"],
+        ["Negative testing checks:", "How the system handles invalid or unexpected input", "Only the happy path", "Code style", "Database encryption"],
+        ["The goal of negative testing is that the system:", "Handles errors gracefully without crashing or exposing vulnerabilities", "Accepts all input", "Runs faster", "Uses less memory"],
+        ["Typing letters into an age field is an example of:", "Negative testing", "Positive testing", "Requirements tracing", "Load testing"]
+      ]
+    },
+    {
+      title: "Equivalence classes and boundary value analysis",
+      html: `
+<ul>
+<li><b>Equivalence classes</b>: range → 3 classes (below, within, above); discrete set → 2 (valid, invalid).</li>
+<li><b>Boundary Value Analysis (BVA)</b>: test the values at the <b>edges</b> of input ranges, because errors are more likely there. It is an <b>extension of equivalence partitioning</b>.</li>
+<li>For a range, test the <b>minimum</b>, <b>maximum</b>, and the values <b>just inside and just outside</b> each boundary.</li>
+</ul>
+<div class="box"><b>Slide example</b>Input accepts <b>18 to 56</b> → test <b>17, 18, 19, 55, 56, 57</b>.</div>
+<div class="formula">For range [min, max]: test min−1, min, min+1, max−1, max, max+1</div>`,
+      quiz: [
+        ["BVA is an extension of:", "Equivalence partitioning", "Path testing", "Fagan inspection", "Loop testing"],
+        ["Why does BVA test edges?", "Errors are more likely at the edges of input ranges", "Edges are easier to type", "The middle never fails", "It's required by SQL"],
+        ["For a field accepting 18 to 56, BVA values are:", "17, 18, 19, 55, 56, 57", "18 and 56 only", "0, 50, 100", "17 and 57 only"],
+        ["For a range 1 to 10, BVA values are:", "0, 1, 2, 9, 10, 11", "1, 5, 10", "0 and 11", "2 to 9"],
+        ["For a range of values, equivalence partitioning gives how many classes?", "3", "2", "6", "1"]
+      ]
+    },
+    {
+      title: "Example 1: age validation (18–120)",
+      html: `
+<pre><code>void validateAge(int age) {
+    printf("\\n--- Age Validation ---\\n");
+    if (age &lt; 18 || age &gt; 120) {
+        printf("Input Age: %d -&gt; Invalid Age\\n", age);
+    } else {
+        printf("Input Age: %d -&gt; Valid Age\\n", age);
+    }
+}</code></pre>
+<h3>Equivalence classes</h3>
+<ul><li><b>Valid:</b> 18–120 (e.g. 30)</li><li><b>Invalid:</b> &lt; 18 (e.g. −5) and &gt; 120 (e.g. 150)</li></ul>
+<h3>Boundary value analysis</h3>
+<table>
+<tr><th>Test case</th><th>Input</th><th>Expected</th></tr>
+<tr><td>Below min</td><td>17</td><td>Invalid</td></tr>
+<tr><td>Minimum</td><td>18</td><td>Valid</td></tr>
+<tr><td>Above min</td><td>19</td><td>Valid</td></tr>
+<tr><td>Below max</td><td>119</td><td>Valid</td></tr>
+<tr><td>Maximum</td><td>120</td><td>Valid</td></tr>
+<tr><td>Above max</td><td>121</td><td>Invalid</td></tr>
+</table>
+<div class="box"><b>Common bug</b>Writing <code>age &lt;= 18</code> instead of <code>age &lt; 18</code> would wrongly reject 18. BVA's test with 18 catches it.</div>`,
+      quiz: [
+        ["For age 18–120, which is an invalid equivalence class example from the slides?", "150", "30", "18", "120"],
+        ["Expected result for age 121:", "Invalid Age", "Valid Age", "Crash", "No output"],
+        ["Expected result for age 18:", "Valid Age", "Invalid Age", "Crash", "Warning"],
+        ["If the code used age <= 18 by mistake, which BVA test would catch it?", "18", "30", "150", "119"],
+        ["How many BVA test cases are in the age table?", "6", "3", "2", "9"]
+      ]
+    },
+    {
+      title: "Example 2: discount calculation",
+      html: `
+<p>Rules: amount ≤ 0 is <b>invalid</b>; up to 100 → <b>no discount</b>; above 100 up to 500 → <b>5%</b>; above 500 → <b>10%</b>.</p>
+<pre><code>double calculateDiscount(double purchaseAmount) {
+    if (purchaseAmount &lt;= 0) {               // Invalid
+        return 0.0;
+    } else if (purchaseAmount &lt;= 100) {      // No discount
+        return purchaseAmount;
+    } else if (purchaseAmount &lt;= 500) {      // 5%
+        return purchaseAmount * 0.95;
+    } else {                                 // 10%
+        return purchaseAmount * 0.90;
+    }
+}</code></pre>
+<h3>Equivalence classes</h3>
+<ul><li><b>Invalid:</b> ≤ 0 (e.g. 0.0)</li><li><b>Valid:</b> 0.01–100 (e.g. 50) no discount; 100.01–500 (e.g. 300) 5%; &gt; 500 (e.g. 700) 10%</li></ul>
+<h3>BVA (from the code)</h3>
+<table>
+<tr><th>Input</th><th>Expected</th></tr>
+<tr><td>−0.01</td><td>Invalid</td></tr>
+<tr><td>0.00</td><td><b>Invalid</b> (code: <code>&lt;= 0</code>)</td></tr>
+<tr><td>0.01</td><td>No discount</td></tr>
+<tr><td>99.99 / 100.00</td><td>No discount</td></tr>
+<tr><td>100.01</td><td>5%</td></tr>
+<tr><td>499.99 / 500.00</td><td>5%</td></tr>
+<tr><td>500.01</td><td>10%</td></tr>
+</table>
+<div class="box"><b>Watch out</b>The slide table lists 0.00 as "No Discount", but the code (<code>purchaseAmount &lt;= 0</code>) and the slide's own equivalence class say 0 is <b>invalid</b>. In the exam, follow the code: 0.00 → Invalid.</div>
+<div class="box"><b>Quick maths</b>300 → 300 × 0.95 = <b>285</b>. 700 → 700 × 0.90 = <b>630</b>. 100 → <b>100</b> (no discount).</div>`,
+      quiz: [
+        ["What does calculateDiscount(300) return?", "285", "270", "300", "315"],
+        ["What does calculateDiscount(700) return?", "630", "665", "700", "560"],
+        ["Which discount applies to exactly 500.00?", "5%", "10%", "No discount", "Invalid"],
+        ["Which discount applies to 100.01?", "5%", "No discount", "10%", "Invalid"],
+        ["According to the code, 0.00 is:", "Invalid", "No discount", "5% discount", "10% discount"]
+      ]
+    },
+    {
+      title: "White-box recap and the assignment bug",
+      html: `
+<ul>
+<li>White-box focus: <b>coverage</b>. Types: <b>statement</b>, <b>loop</b>, <b>path</b>, <b>branch</b>.</li>
+<li>White-box can't detect missing use cases; black-box doesn't find extra features. <b>Both are needed.</b></li>
+</ul>
+<h3>The slide's code</h3>
+<pre class="bad"><code>if (i = TRUE) printf("YES\\n");   // ❌ '=' assigns, so the condition is always true
+else printf("NO\\n");             //    the else branch can never run</code></pre>
+<pre class="good"><code>if (i == TRUE) printf("YES\\n");  // ✅ '==' compares
+else printf("NO\\n");</code></pre>
+<p>Branch testing with <b>i = FALSE</b> exposes this bug: the program still prints YES.</p>
+<h3>Applying white-box to the age function</h3>
+<ul><li><b>Branch</b> tests: one invalid age (true branch) and one valid age (false branch).</li><li><b>Condition coverage</b>: test <code>age &lt; 18</code> true (e.g. 10) and <code>age &gt; 120</code> true (e.g. 130) separately.</li></ul>`,
+      quiz: [
+        ["What is wrong with if (i = TRUE)?", "It assigns instead of compares, so it's always true", "Nothing", "It never compiles", "It is always false"],
+        ["Which test reveals the if (i = TRUE) bug?", "i = FALSE (it still prints YES)", "i = TRUE", "No test can", "Only a load test"],
+        ["Minimum branch tests for the age function:", "One valid age and one invalid age", "Only one valid age", "Six ages", "No tests"],
+        ["Which white-box type ensures every path runs?", "Path testing", "Statement testing", "Loop testing", "BVA"],
+        ["Which statement is true?", "Black-box and white-box testing are both needed", "White-box can detect missing use cases", "Black-box detects extra features", "Only one type is needed"]
+      ]
+    }
+  ],
+  review: [
+    ["Security testing aims to:", "Detect flaws before attackers do", "Speed up the CPU", "Replace coding", "Design the UI"],
+    ["Early detection of flaws reduces:", "Cost, risk and patch effort", "Code quality", "Test coverage", "Requirements"],
+    ["Testing features and functions is:", "Functional testing", "Performance testing", "Security testing", "Static testing"],
+    ["Which testing phase is early (code review)?", "Static", "Dynamic", "Acceptance", "Penetration"],
+    ["Requirements-based testing derives test cases from:", "The requirements", "The attacker", "Random inputs", "The compiler"],
+    ["Ensuring all requirements are tested thoroughly is:", "Test coverage", "Traceability", "Sanitization", "Encryption"],
+    ["Testing with invalid data and stressful conditions is:", "Negative testing", "Positive testing", "Statement testing", "Smoke testing"],
+    ["BVA tests values:", "At and around the boundaries", "Only in the middle", "Only invalid ones", "Randomly"],
+    ["Input range 1 to 100. Which value is NOT a BVA test?", "50", "0", "101", "99"],
+    ["For age 18–120, the valid equivalence class example is:", "30", "-5", "150", "121"],
+    ["For age 18–120, the expected result of 119 is:", "Valid Age", "Invalid Age", "Crash", "Error"],
+    ["The age check condition in the code is:", "age < 18 || age > 120", "age <= 18 && age >= 120", "age > 18 || age < 120", "age == 18"],
+    ["In the discount example, 50 belongs to which class?", "No discount", "5%", "10%", "Invalid"],
+    ["In the discount example, 99.99 gets:", "No discount", "5%", "10%", "Invalid"],
+    ["In the discount example, -0.01 is:", "Invalid", "No discount", "5%", "10%"],
+    ["The discount code returns purchaseAmount * 0.95 for:", "100.01 to 500", "Above 500", "0.01 to 100", "0 or less"],
+    ["How many valid equivalence classes in the discount example?", "3", "1", "2", "4"],
+    ["What does calculateDiscount(100) return?", "100", "95", "90", "0"],
+    ["What does calculateDiscount(1000) return?", "900", "950", "1000", "100"],
+    ["In C, the comparison operator is:", "==", "=", "===", ":="]
+  ]
+};
+</script>
+<script src="app.js"></script>
+</body>
+</html>

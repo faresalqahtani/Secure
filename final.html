@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Final Practice – Secure Programming</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap" id="main"></main>
+<script>
+window.PAGE = {
+  id: "final",
+  title: "Final Exam Practice",
+  intro: `<p>50 new multiple-choice questions from all five chapters, weighted toward your instructor's focus areas (testing code, memory attacks, SQL injection, vulnerable vs secure code). Then 20 short-answer questions with model answers.</p>
+<div class="box"><b>Jump to</b><a href="#mcq">50 MCQ</a> · <a href="#short">20 Short answers</a></div>`,
+  prev: ["chapter10.html", "Previous Chapter"],
+  next: ["index.html", "Back to Home"],
+  finalQuiz: [
+    ["A function accepts quantity 1 to 50. Which set is the correct BVA test set?", "0, 1, 2, 49, 50, 51", "1, 25, 50", "0 and 51 only", "10, 20, 30, 40, 50"],
+    ["A function accepts quantity 1 to 50. Which set gives one test per equivalence class?", "-3, 25, 80", "1, 2, 3", "49, 50, 51", "25 only"],
+    ["Code: if (score < 0 || score > 100) invalid; else valid. Expected result for 100?", "Valid", "Invalid", "Crash", "Depends on the compiler"],
+    ["Same code: expected result for 101?", "Invalid", "Valid", "Crash", "Warning"],
+    ["A developer wrote if (age <= 18 || age > 120) invalid, but 18 should be valid. Which test exposes the bug?", "age = 18", "age = 50", "age = 150", "age = -5"],
+    ["calculateDiscount(200) using the chapter 8 rules returns:", "190", "180", "200", "195"],
+    ["calculateDiscount(500.01) applies which discount?", "10%", "5%", "No discount", "Invalid"],
+    ["calculateDiscount(-20) is handled as:", "Invalid (returns 0.0)", "No discount", "5%", "10%"],
+    ["A loop must be tested by being:", "Skipped, run once, and run more than once", "Run exactly 10 times", "Run once only", "Never run"],
+    ["For if (x > 0) A(); else B();, how many branch test cases are needed at minimum?", "2", "1", "3", "4"],
+    ["Which testing technique can find the extra, unrequested \"features\" that black-box misses?", "White-box testing", "Acceptance testing", "Equivalence partitioning", "BVA"],
+    ["The predicted results written before testing are the:", "Test oracle", "Test harness", "Test driver", "Stub"],
+    ["Which code is vulnerable to a buffer overflow?", "char b[16]; gets(b);", "char b[16]; fgets(b, sizeof(b), stdin);", "char b[16]; scanf(\"%15s\", b);", "char b[16]; snprintf(b, sizeof(b), \"%s\", s);"],
+    ["Which code is the secure version?", "char b[16]; fgets(b, sizeof(b), stdin);", "char b[16]; gets(b);", "char b[16]; scanf(\"%s\", b);", "char b[16]; strcpy(b, s);"],
+    ["For char buf[32], the safe scanf format is:", "%31s", "%32s", "%33s", "%s"],
+    ["Overflowing a local buffer to change where a function returns targets the:", "Return address on the stack", "Heap allocator", "Code segment", "Database index"],
+    ["In a stack frame, which is located closest to the local buffer (just above it)?", "The saved frame pointer", "The parameters", "The heap", "The code segment"],
+    ["If the canary value changes before a function returns, the program:", "Aborts", "Continues normally", "Restarts the OS", "Deletes the stack"],
+    ["Which defense makes it hard for an attacker to guess where the stack is?", "Address space randomization", "Code inspection", "GRANT", "BVA"],
+    ["Which defense stops injected shellcode from running on the stack?", "Non-executable stack", "strcpy", "Verbose error pages", "Fagan inspection"],
+    ["Which compile-time defense saves a safe copy of the return address?", "Stackshield / RAD", "ASLR", "Guard pages", "WAF"],
+    ["16-bit short a = 32767; a = a + 1; then a equals:", "-32768", "32768", "0", "65535"],
+    ["unsigned char c = 255; c = c + 1; then c equals:", "0", "256", "-1", "255"],
+    ["Why is short len = strlen(input); if (len < 20480) strcpy(buf, input); vulnerable?", "Long input makes len negative, so the check passes and strcpy overflows", "strlen is always 0", "20480 is too small to compile", "short can't hold 10"],
+    ["In copy_something(char *buf, int len), passing len = -1 causes memcpy to:", "Treat it as a huge unsigned size and overflow kbuf", "Copy nothing", "Return -1 safely", "Crash at compile time"],
+    ["The best fix for a signed length bug in a copy function is to:", "Use an unsigned type like size_t for len", "Use a short for len", "Remove the size check", "Use gets"],
+    ["Which line is vulnerable to a format string attack?", "printf(name);", "printf(\"%s\", name);", "puts(name);", "fputs(name, stdout);"],
+    ["An attacker types %x%x%x%x into a vulnerable printf. The result is:", "Values from the stack are printed (information leak)", "The database is dropped", "The stack becomes non-executable", "Nothing happens"],
+    ["Which format specifier lets an attacker write to memory?", "%n", "%x", "%d", "%s"],
+    ["Which function is NOT vulnerable to format string attacks when misused?", "strlen", "syslog", "fprintf", "vsprintf"],
+    ["Which is the safe replacement for strcpy(dest, src)?", "strncpy or strlcpy with the destination size", "strcat", "sprintf", "gets"],
+    ["A login builds: SELECT * FROM users WHERE u='\" + u + \"' AND p='\" + p + \"'. Which username bypasses the password check?", "admin'--", "admin", "admin123", "--admin"],
+    ["Typing ' OR 1=1; -- into a login form is which SQLi type?", "Tautology", "Blind SQLi", "Piggybacked query", "Illegal query"],
+    ["Input 5; DROP TABLE users into a numeric id field is which SQLi type?", "Piggybacked query", "Tautology", "Blind SQLi", "End-of-line comment"],
+    ["A page looks normal for id=7 AND 1=1 and empty for id=7 AND 1=2. This is:", "Blind SQL injection", "Tautology", "A format string attack", "Integer overflow"],
+    ["Which code is secure against SQL injection?", "ps = conn.prepareStatement(\"SELECT * FROM t WHERE id = ?\"); ps.setString(1, id);", "\"SELECT * FROM t WHERE id = '\" + id + \"'\"", "\"SELECT * FROM t WHERE id = \" + id", "String.format(\"SELECT * FROM t WHERE id = '%s'\", id)"],
+    ["Showing a generic error page instead of the full database error mainly defends against:", "Illegal/logically incorrect query attacks", "Stack smashing", "Integer overflow", "Tautology only"],
+    ["Giving the web app's DB account no DROP privilege is an example of:", "Least privilege", "Tautology", "BVA", "Canonicalization"],
+    ["Which statement about validation and parameterized queries is correct?", "Validate input AND use parameterized queries", "Validation alone is enough", "Parameterized queries replace all validation", "Neither is needed with HTTPS"],
+    ["Encoding < as &lt; before showing user input on a page mainly prevents:", "XSS", "SQL injection", "Buffer overflow", "Integer overflow"],
+    ["Checking an uploaded file's magic number instead of its extension is:", "Content validation", "Length validation", "Range validation", "Output encoding"],
+    ["Static code analysis tools named in chapter 6 are:", "IBM AppScan and CheckMarx", "StackGuard and Libsafe", "Wireshark and Nmap", "GRANT and REVOKE"],
+    ["A WAF sits in front of a web app and filters:", "HTTP requests with rules against SQLi and XSS", "Stack frames", "Integer types", "Test oracles"],
+    ["In STRIDE, gaining admin rights as a normal user is:", "Elevation of privilege", "Spoofing", "Repudiation", "Tampering"],
+    ["Attack surface test priority is:", "Ease of exploitation × impact", "Lines of code × testers", "Cost ÷ time", "Number of bugs + 1"],
+    ["In a Fagan inspection, the person who chairs the meeting is the:", "Moderator", "Code author", "Customer", "Compiler"],
+    ["The NASA 1999 Mars probe failure involved:", "Mixing metric and imperial units", "SQL injection", "A format string bug", "A WAF failure"],
+    ["Which test type is done by the client to decide if the system is ready to use?", "Acceptance testing", "Unit testing", "Integration testing", "Static testing"],
+    ["In record-level DB encryption with partitions, the server:", "Filters by partition index without knowing the real values", "Holds the decryption key", "Decrypts every row", "Stores plain text"],
+    ["Which grants a right that the user can pass on to others?", "GRANT SELECT ON t TO ali WITH GRANT OPTION", "GRANT SELECT ON t TO ali", "REVOKE SELECT ON t FROM ali", "SELECT * FROM t"]
+  ],
+  shortAnswers: [
+    ["A function accepts ages 18–120. List the equivalence classes and the six BVA test values with their expected results.", "Classes: invalid &lt; 18 (e.g. −5), valid 18–120 (e.g. 30), invalid &gt; 120 (e.g. 150). BVA: 17 → Invalid, 18 → Valid, 19 → Valid, 119 → Valid, 120 → Valid, 121 → Invalid."],
+    ["Write the equivalence classes and BVA for the discount function (≤0 invalid; ≤100 none; ≤500 5%; above 10%).", "Classes: ≤0 invalid; 0.01–100 no discount; 100.01–500 5%; &gt;500 10%. BVA: −0.01 and 0.00 Invalid; 0.01, 99.99, 100 No discount; 100.01, 499.99, 500 5%; 500.01 10%. (The slide lists 0.00 as no discount, but the code says invalid.)"],
+    ["Compare black-box and white-box testing, and name the white-box types.", "Black-box tests input/output without looking at code; it can't find extraneous features. White-box tests internal logic for coverage; it can't detect missing use cases. Both are needed. White-box types: statement, loop (skip/once/many), path, branch."],
+    ["List the test cases needed to fully cover the FindMean program.", "Empty file (loop skipped, \"No scores found\"); file with values (loop runs); a positive score (if true); a negative score (if false); total &gt; 0 so the mean prints; only negative scores so the count is 0 and \"No scores found\" prints."],
+    ["Find the bug and fix it: <code>char name[8]; scanf(\"%s\", name);</code>", "%s has no length limit, so input longer than 7 characters overflows name (buffer overflow). Fix: <code>scanf(\"%7s\", name);</code> or <code>fgets(name, sizeof(name), stdin);</code> and check for NULL."],
+    ["Explain how a stack buffer overflow (stack smashing) gives an attacker control.", "Local buffers sit below the saved frame pointer and return address. Copying too much data (e.g. strcpy) writes upward over them. The attacker overwrites the return address with the address of their code, so when the function executes ret, control jumps to the attacker's code."],
+    ["List five unsafe C functions and their safer replacements.", "gets → fgets; strcpy → strncpy/strlcpy; strcat → strncat/strlcat; sprintf → snprintf; vsprintf → vsnprintf; scanf(\"%s\") → scanf with a width like %9s."],
+    ["Name the compile-time and run-time defenses against buffer overflows.", "Compile-time: strongly typed languages, safe coding (OpenBSD), safe libraries (strlcpy, Libsafe), stack protection with a random canary (StackGuard, GS, GCC) or saved return address (Stackshield, RAD). Run-time: non-executable stack/heap (needs MMU), address space randomization, guard pages."],
+    ["How does a stack canary work?", "The compiler puts a random value between the local variables and the saved frame pointer/return address. Before returning, the function checks it. An overflow that reaches the return address must change the canary, so the program detects it and aborts."],
+    ["With 16-bit short x = y = 30000, what do printf(\"%d\", x+y) and short z = x+y; printf(\"%d\", z) print? Why?", "First prints 60000 because x+y is promoted to int. Second prints −5536 because 60000 doesn't fit in a 16-bit short (max 32767) and wraps: 60000 − 65536 = −5536."],
+    ["Explain the bug in <code>short len = strlen(input); if (len &lt; MAX_LEN) strcpy(buf, input);</code>", "strlen's result is truncated into a 16-bit short. Input of 32,768 or more characters makes len negative, so len &lt; MAX_LEN is true and strcpy copies the whole long input into buf: buffer overflow. Fix: use size_t len and a bounded copy."],
+    ["Explain the vulnerability in copy_something(char *buf, int len) with char kbuf[800] and fix it.", "len is signed. A negative len passes the check len &gt; sizeof(kbuf), then memcpy converts it to a huge size_t and copies far past kbuf. Fix: make len size_t (unsigned) and keep the size check."],
+    ["What is a format string attack? Give the vulnerable line, the fix, and what %x, %s and %n do.", "User input is used as the format string. Vulnerable: <code>printf(user);</code> Fix: <code>printf(\"%s\", user);</code> %x prints stack values (leak, e.g. a PIN), %s reads memory at stack addresses (leak or crash/DoS), %n writes the count of printed characters to an address (memory write, full exploit)."],
+    ["What is SQL injection and why does it happen? Show a vulnerable query.", "Injecting SQL code through user input so the database runs the attacker's commands. It happens when input is concatenated into a query. Example: <code>\"select * from OrdersTable where ShipCity = '\" + ShipCity + \"'\"</code> with input <code>Redmond'; DROP table OrdersTable; --</code>."],
+    ["Explain the in-band SQLi types with an example of each.", "Tautology: <code>' OR 1=1; --</code> makes WHERE always true. End-of-line comment: <code>admin'--</code> comments out the password check. Piggybacked: <code>'; DROP table Course; --</code> adds a second query."],
+    ["Explain the inferential SQLi types.", "No data is returned directly; the attacker infers it. Illegal/logically incorrect queries trigger verbose error pages that reveal DB structure. Blind SQLi asks true/false questions (AND 1=1 vs AND 1=2) and watches how the page changes."],
+    ["Rewrite a vulnerable login query securely and explain why it works.", "Vulnerable: <code>\"SELECT * FROM users WHERE u='\" + u + \"' AND p='\" + p + \"'\"</code>. Secure: <code>ps = conn.prepareStatement(\"SELECT * FROM users WHERE u=? AND p=?\"); ps.setString(1,u); ps.setString(2,p);</code> The query structure is fixed and input is bound as data, so quotes and SQL keywords can't change the query."],
+    ["Compare input validation and sanitization and list validation techniques.", "Validation happens on receipt and accepts/rejects input (type, range, length, format/regex, content/magic numbers, canonicalization; whitelist, server-side). Sanitization happens before output and encodes for the context (HTML entity, JavaScript, URL encoding), uses parameterized queries, and blocks path traversal."],
+    ["Explain GRANT, REVOKE, WITH GRANT OPTION and cascading authorization.", "GRANT gives rights (SELECT, INSERT, UPDATE, DELETE, REFERENCES), e.g. GRANT SELECT ON ANY TABLE TO john. REVOKE removes them. WITH GRANT OPTION lets the user pass the right on. Cascading: when a right is revoked, rights granted through it are revoked too."],
+    ["How can an encrypted database answer queries, and why are range queries a problem?", "The server stores encrypted data without the key. The client encrypts the search value (WHERE Did = E(k,15)), the server matches encrypted values, and the client decrypts the results. Encryption doesn't preserve order, so salary &lt; 70K can't be done; partition indexes (e.g. eid 1–1000 into 5 ranges) let the server filter roughly."]
+  ]
+};
+</script>
+<script src="app.js"></script>
+</body>
+</html>

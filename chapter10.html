@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 10 – Database Security and SQL Injection</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap" id="main"></main>
+<script>
+window.PAGE = {
+  id: "c10",
+  title: "Chapter 10 · Database Security and SQL Injection",
+  intro: `<p>Databases and SQL, SQL injection (in-band and inferential), countermeasures with code, input validation vs sanitization, database access control (GRANT/REVOKE, RBAC) and database encryption.</p>
+<div class="box"><b>Exam focus</b><b>SQL injection</b>: how payloads work, how to spot vulnerable queries, and how to fix them (parameterized queries plus validation).</div>`,
+  prev: ["chapter9.html", "Previous Chapter"],
+  next: ["final.html", "Next: Final Practice"],
+  topics: [
+    {
+      title: "Databases, keys and SQL",
+      html: `
+<ul>
+<li><b>Database</b>: a structured collection of data for one or more applications. <b>DBMS</b>: the software that builds, maintains and queries it. <b>Query language</b>: a uniform interface to the database.</li>
+<li><b>Relational database</b>: tables (relations) of rows (tuples/records) and columns (attributes).</li>
+<li><b>Primary key</b>: uniquely identifies each row. <b>Foreign key</b>: links to the primary key of another table. <b>View</b>: a virtual table built from a query.</li>
+<li><b>SQL</b> was developed by <b>IBM</b> in the <b>mid-1970s</b>; it creates tables, inserts/deletes data, and makes queries and views.</li>
+</ul>
+<pre><code>CREATE TABLE department (
+  Did INTEGER PRIMARY KEY,
+  Dname CHAR(30),
+  Dacctno CHAR(6) );
+
+CREATE TABLE employee (
+  Ename CHAR(30),
+  Did INTEGER,
+  SalaryCode INTEGER,
+  Eid INTEGER PRIMARY KEY,
+  Ephone CHAR(10),
+  FOREIGN KEY (Did) REFERENCES department (Did) );
+
+CREATE VIEW newtable (Dname, Ename, Eid, Ephone)
+AS SELECT D.Dname, E.Ename, E.Eid, E.Ephone
+FROM Department D, Employee E
+WHERE E.Did = D.Did;</code></pre>`,
+      quiz: [
+        ["The software that builds, maintains and queries a database is the:", "DBMS", "WAF", "MMU", "IDE"],
+        ["A key that uniquely identifies each row is the:", "Primary key", "Foreign key", "View", "Index"],
+        ["In the employee table, Did is a foreign key that references:", "department(Did)", "employee(Eid)", "Ename", "SalaryCode"],
+        ["A virtual table built from a query is a:", "View", "Primary key", "Tuple", "Schema"],
+        ["SQL was developed by:", "IBM in the mid-1970s", "Microsoft in 2000", "Oracle in 1990", "Google in 2005"]
+      ]
+    },
+    {
+      title: "SQL injection: how it works",
+      html: `
+<ul>
+<li><b>SQLi</b> sends malicious SQL to the database server. Goals: extract data; also <b>modify or delete</b> data, <b>execute OS commands</b>, launch <b>DoS</b>.</li>
+<li>Typical attack path: <b>hacker</b> injects SQL in a web form → <b>web server</b> passes it to the <b>application server</b> → app server builds the query for the <b>database server</b> → DB runs it and returns e.g. <b>credit card</b> data → the page with the data is sent back to the hacker.</li>
+<li>Root cause: user input is <b>concatenated</b> into the query, so input that terminates the string with <code>'</code> can add new SQL.</li>
+</ul>
+<pre class="bad"><code>var ShipCity = Request.form("ShipCity");
+var sql = "select * from OrdersTable where ShipCity = '" + ShipCity + "'";
+// Input:  Redmond'; DROP table OrdersTable; --
+// Query:  select * from OrdersTable where ShipCity = 'Redmond'; DROP table OrdersTable; --'</code></pre>
+<p>The <code>'</code> closes the string, <code>;</code> ends the statement, <code>DROP table</code> runs as a <b>second</b> statement, and <code>--</code> comments out the leftover quote. Slide example with a student: <code>John'; DROP table Course;--</code>.</p>`,
+      quiz: [
+        ["SQL injection can be used to:", "Modify or delete data, run OS commands and cause DoS", "Only read public pages", "Speed up the database", "Encrypt the database"],
+        ["What is the root cause of SQL injection?", "User input is concatenated directly into the SQL query", "The database is encrypted", "The server uses HTTPS", "The table has a primary key"],
+        ["In the payload Redmond'; DROP table OrdersTable; --, what does -- do?", "Comments out the rest of the query", "Ends the string", "Drops the table", "Starts a new query"],
+        ["In the same payload, what does the single quote ' do?", "Closes the string literal", "Comments out the rest", "Starts a loop", "Encrypts the input"],
+        ["In the attack path, who finally executes the malicious SQL?", "The database server", "The browser", "The firewall", "The hacker's PC"]
+      ]
+    },
+    {
+      title: "Types of SQLi: in-band and inferential",
+      html: `
+<h3>In-band (same channel for injection and results)</h3>
+<ul>
+<li><b>Tautology</b>: makes the WHERE clause <b>always true</b>.
+<pre class="bad"><code>SELECT * FROM users WHERE name = '' OR 1=1; --' AND pass = '...'
+-- input in the name field:  ' OR 1=1; --   → every row returned, login bypassed</code></pre></li>
+<li><b>End-of-line comment</b>: after injecting code into a field, <code>--</code> nullifies the rest of the legitimate query (e.g. the password check).
+<pre class="bad"><code>username: admin'--
+SELECT * FROM users WHERE name = 'admin'--' AND pass = 'x'   → password check ignored</code></pre></li>
+<li><b>Piggybacked queries</b>: an <b>extra query</b> is added after the intended one, e.g. <code>'; DROP table Course; --</code>.</li>
+</ul>
+<h3>Inferential (no data transferred directly; attacker reconstructs info)</h3>
+<ul>
+<li><b>Illegal/logically incorrect queries</b>: cause errors; the <b>default error pages are overly descriptive</b> and leak DB structure. Used for gathering information.</li>
+<li><b>Blind SQL injection</b>: asks the DB <b>true/false</b> questions and infers data from how the page responds, even when no errors are shown.
+<pre><code>... WHERE id = 5 AND 1=1   → normal page   (true)
+... WHERE id = 5 AND 1=2   → empty page    (false)  → injectable!</code></pre></li>
+</ul>`,
+      quiz: [
+        ["' OR 1=1; -- is an example of:", "Tautology", "Blind SQL injection", "Piggybacked query", "Format string attack"],
+        ["Adding '; DROP table Course; -- after the intended query is:", "A piggybacked query", "A tautology", "Blind SQLi", "An integer overflow"],
+        ["Which SQLi type uses overly descriptive error pages?", "Illegal/logically incorrect queries", "Tautology", "Piggybacked queries", "End-of-line comment"],
+        ["Blind SQL injection works by:", "Asking true/false questions and watching how the page responds", "Reading error messages", "Dropping tables", "Overflowing the stack"],
+        ["Typing admin'-- as a username bypasses the password because:", "-- comments out the password check", "admin is always valid", "The quote encrypts the password", "The DB ignores usernames"]
+      ]
+    },
+    {
+      title: "SQLi countermeasures with code",
+      html: `
+<p>Three types: <b>defensive coding</b>, <b>detection</b>, <b>run-time prevention</b>.</p>
+<ul>
+<li><b>Defensive coding</b>: manual practices (<b>type checking</b> that numeric input has no characters, <b>pattern matching</b>), <b>parameterized query insertion</b>, <b>SQL DOM</b>.</li>
+<li><b>Detection</b>: <b>signature based</b>, <b>anomaly based</b>, <b>code analysis</b>.</li>
+<li><b>Run-time prevention</b>: check queries at runtime against a model of expected queries.</li>
+</ul>
+<h3>Type checking / validation in C (slides)</h3>
+<pre class="good"><code>char student_id[20];
+scanf("%19s", student_id);                       // bounded read
+if (strspn(student_id, "0123456789") == strlen(student_id))
+    printf("Valid student ID\\n");                // digits only → no quotes or SQL keywords
+else
+    printf("Invalid input! Only numbers allowed.\\n");</code></pre>
+<h3>The primary defense: parameterized queries</h3>
+<pre class="bad"><code>sql = "SELECT * FROM students WHERE id = '" + input + "'";      // ❌ concatenation</code></pre>
+<pre class="good"><code>PreparedStatement ps = conn.prepareStatement(
+    "SELECT * FROM students WHERE id = ?");                     // ✅ placeholder
+ps.setString(1, input);                                         // input is data, never SQL
+ResultSet rs = ps.executeQuery();</code></pre>
+<div class="box"><b>Key point</b>Input validation is good, but <b>parameterized queries are still the primary defense</b>. Use them even when you validate.</div>`,
+      quiz: [
+        ["The primary defense against SQL injection is:", "Parameterized queries (prepared statements)", "Client-side JavaScript validation", "Hiding error messages only", "Using longer table names"],
+        ["In the C example, strspn(student_id, \"0123456789\") == strlen(student_id) checks that:", "The input contains only digits", "The input is empty", "The input contains quotes", "The input is longer than 19"],
+        ["Why does the C example use scanf(\"%19s\", ...) with char student_id[20]?", "To prevent a buffer overflow", "To allow SQL keywords", "To read numbers only", "To encrypt input"],
+        ["Signature-based and anomaly-based methods belong to:", "Detection", "Defensive coding", "Encryption", "Access control"],
+        ["In a prepared statement, the ? placeholder ensures that:", "User input is treated as data, not SQL code", "The query runs faster only", "The user is an admin", "The table is dropped"]
+      ]
+    },
+    {
+      title: "Input validation and sanitization",
+      html: `
+<p><b>Never trust user input.</b> Attack landscape: <b>SQL injection</b>, <b>command injection</b>, <b>XSS</b>, <b>buffer overflow</b>, <b>path traversal</b>.</p>
+<table>
+<tr><th></th><th>Input validation</th><th>Sanitization</th></tr>
+<tr><td>When</td><td><b>On receipt</b> of input</td><td><b>Before output</b> or use</td></tr>
+<tr><td>Does</td><td>Accept or reject based on rules</td><td>Cleans/encodes data for its context</td></tr></table>
+<h3>Validation techniques</h3>
+<ul>
+<li><b>Type</b> (is it a number?), <b>range</b> (0–120), <b>length</b>, <b>format</b> (regex for email/date), <b>content</b> (file <b>magic numbers</b>, not just the extension), <b>canonicalization</b> (convert to standard form before checking).</li>
+<li><b>Common flaws:</b> not validating <b>cookies, headers, hidden fields</b>; relying on <b>client-side</b> validation only (easily bypassed); using <b>blacklists</b> instead of whitelists.</li>
+</ul>
+<h3>Sanitization</h3>
+<ul>
+<li><b>Output encoding</b>: <code>&lt;</code> → <code>&amp;lt;</code>, <code>&gt;</code> → <code>&amp;gt;</code>, so <code>&lt;script&gt;</code> is shown as text, not run (stops XSS).</li>
+<li><b>Context-aware</b> encoding: HTML entity encoding, JavaScript string escaping, URL encoding.</li>
+<li><b>Parameterized queries</b> for SQL.</li>
+<li><b>Path traversal defense</b>: block <code>../../etc/passwd</code> by whitelisting file names, canonicalizing the path, and checking it stays inside the <b>safe root</b> directory.</li>
+</ul>`,
+      quiz: [
+        ["Input validation happens:", "On receipt of input", "Before output only", "After the attack", "Never"],
+        ["Sanitization happens:", "Before output or use", "Only at login", "Only in the database", "Never"],
+        ["Checking a file's magic number is which validation technique?", "Content validation", "Range validation", "Length validation", "Type validation"],
+        ["Why is relying only on client-side validation a flaw?", "Attackers can easily bypass it", "It's too slow", "Browsers don't support it", "It blocks valid users"],
+        ["Output encoding converts < into:", "&lt;", "%3C only in SQL", "<<", "\\<"]
+      ]
+    },
+    {
+      title: "Database access control",
+      html: `
+<ul>
+<li>Administrative policies: <b>centralized</b> (few privileged users grant/revoke), <b>ownership-based</b> (the table creator grants/revokes), <b>decentralized</b> (owner can give others the right to grant/revoke).</li>
+<li>Access rights: <b>SELECT, INSERT, UPDATE, DELETE, REFERENCES</b> (define foreign keys referring to the table).</li>
+</ul>
+<pre><code>GRANT {privileges | role} [ON table] TO {user | role | PUBLIC} [IDENTIFIED BY password] [WITH GRANT OPTION]
+GRANT SELECT ON ANY TABLE TO john;
+
+REVOKE {privileges | role} [ON table] FROM {user | role | PUBLIC}
+REVOKE SELECT ON ANY TABLE FROM john;</code></pre>
+<ul>
+<li><b>WITH GRANT OPTION</b>: the user can pass the right on to others → <b>cascading authorizations</b>. When a right is revoked, rights granted through it are revoked too (unless another grant still supports them).</li>
+<li><b>RBAC</b>: roles instead of individual rights. DB user types: <b>application owner</b>, <b>end user</b> (other than application owner), <b>administrator</b>.</li>
+<li><b>Least privilege</b>: a web app's DB account should not have DROP rights, which limits SQLi damage.</li>
+</ul>`,
+      quiz: [
+        ["In which policy does the table creator grant and revoke rights?", "Ownership-based", "Centralized", "Decentralized", "Random"],
+        ["Which SQL command removes rights?", "REVOKE", "GRANT", "DROP", "SELECT"],
+        ["WITH GRANT OPTION allows the user to:", "Pass the right on to other users", "Delete the database", "Bypass passwords", "Encrypt the table"],
+        ["The REFERENCES right allows a user to:", "Define foreign keys referring to the table", "Read rows", "Delete rows", "Drop the database"],
+        ["Which is NOT one of the RBAC DB user types in the slides?", "Hacker", "Application owner", "End user", "Administrator"]
+      ]
+    },
+    {
+      title: "Database encryption",
+      html: `
+<ul>
+<li>Encryption is the <b>last line of defense</b>. Disadvantages: <b>key management</b> and <b>inflexibility</b> (harder to search).</li>
+<li>Granularity: <b>whole database</b> (simple but inflexible, the client must decrypt everything); <b>individual fields</b> (simple but inflexible); <b>records (rows) or columns</b> with <b>attribute indexes</b> (best flexibility).</li>
+<li>Model: the <b>data owner</b> encrypts, the <b>server</b> stores encrypted data and <b>does not have the key</b>; the <b>client</b> holds the key.</li>
+</ul>
+<h3>Querying encrypted data (4 steps)</h3>
+<ol>
+<li>User issues <code>SELECT Ename, Eid, Ephone FROM Employee WHERE Did = 15</code>.</li>
+<li>Query processor <b>encrypts the value</b>: <code>WHERE Did = E(k, 15)</code> → e.g. <code>1000110111001110</code>.</li>
+<li>Server finds matching encrypted rows and returns them.</li>
+<li>Client <b>decrypts</b> the results.</li>
+</ol>
+<ul>
+<li>Problem: <b>range queries</b> (e.g. salary &lt; 70K) <b>don't work</b>, because encrypted values don't keep the order.</li>
+<li>Fix: <b>record-level encryption with partition indexes</b>. Values are split into partitions with an index number, e.g. <b>eid 1–1000 in 5 partitions</b> → index 1–5 (1–200 → 1, 201–400 → 2, ...); <b>ename</b>: A/B → 1, C/D → 2, ... The server can filter by index without knowing actual values.</li>
+</ul>`,
+      quiz: [
+        ["In the encrypted DB model, who does NOT have the key?", "The server", "The data owner", "The client", "The user"],
+        ["Which encryption granularity gives the most flexibility?", "Records or columns with attribute indexes", "Whole database", "Individual fields only", "No encryption"],
+        ["Why do range queries (salary < 70K) fail on encrypted data?", "Encryption doesn't preserve the order of values", "The server is offline", "SQL doesn't support <", "The key is too short"],
+        ["With eid 1–1000 split into 5 partitions, which index does eid 450 get?", "3", "1", "2", "5"],
+        ["In the ename partitioning example, a name starting with D gets index:", "2", "1", "3", "4"]
+      ]
+    }
+  ],
+  review: [
+    ["A relational table row is also called a:", "Tuple or record", "Attribute", "Schema", "Key"],
+    ["A column in a relational table is also called an:", "Attribute", "Tuple", "Index", "Record"],
+    ["A foreign key:", "Links to the primary key of another table", "Uniquely identifies rows in its own table", "Encrypts the table", "Deletes rows"],
+    ["Which statement defines a view?", "CREATE VIEW", "CREATE TABLE", "GRANT", "REVOKE"],
+    ["Which input is a tautology attack?", "' OR '1'='1", "John", "12345", "admin"],
+    ["The vulnerable line var sql = \"... ShipCity = '\" + ShipCity + \"'\" is dangerous because:", "Input is concatenated into the query string", "It uses a variable", "It's written in JavaScript", "It selects all columns"],
+    ["Inferential SQL injection means:", "No data is transferred directly; the attacker reconstructs information", "Results come back on the same channel", "The attacker drops tables", "The attacker overflows a buffer"],
+    ["Which SQLi type is used mainly for gathering information through error messages?", "Illegal/logically incorrect queries", "Piggybacked queries", "Tautology", "End-of-line comment"],
+    ["Which is a defensive coding countermeasure?", "Parameterized query insertion", "Signature-based detection", "Anomaly-based detection", "Code analysis"],
+    ["Which countermeasure category includes anomaly-based detection?", "Detection", "Defensive coding", "Run-time prevention", "Encryption"],
+    ["Even with input validation, you should still use:", "Parameterized queries", "Blacklists", "Client-side checks only", "Verbose error pages"],
+    ["Which is NOT in the attack landscape list?", "Stack canary", "Command injection", "XSS", "Path traversal"],
+    ["Whitelisting is better than blacklisting because:", "It accepts only known-good input", "It blocks only known-bad input", "It's faster to write", "It needs no rules"],
+    ["../../etc/passwd is an example of:", "Path traversal", "SQL injection", "Format string attack", "Integer overflow"],
+    ["Converting a path to its standard form before checking is:", "Canonicalization", "Encryption", "Tautology", "Partitioning"],
+    ["GRANT SELECT ON ANY TABLE TO john gives john:", "Read access to any table", "Delete access", "Admin rights", "Nothing"],
+    ["When a right granted WITH GRANT OPTION is revoked, the rights passed on through it are:", "Also revoked (cascading)", "Kept forever", "Doubled", "Encrypted"],
+    ["Encryption is called the:", "Last line of defense", "First line of defense", "Only defense", "Weakest defense"],
+    ["In querying encrypted data, the value 15 in WHERE Did = 15 is:", "Encrypted by the query processor before being sent", "Sent in plain text", "Deleted", "Hashed by the server"],
+    ["With eid 1–1000 in 5 partitions, eid 1000 gets index:", "5", "1", "4", "10"]
+  ]
+};
+</script>
+<script src="app.js"></script>
+</body>
+</html>
